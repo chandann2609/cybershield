@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered CyberShield user account metadata and scan counters.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "scanCount": {
+          "type": "integer"
+        },
+        "highRiskCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "status",
+        "scanCount",
+        "highRiskCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScanRecord": {
+      "title": "ScanRecord",
+      "description": "Private scan history entry owned by an individual authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Message scan", "AI Message Scan", "URL scan", "APK scan"]
+        },
+        "inputSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "score": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["LOW RISK", "SUSPICIOUS", "HIGH RISK", "INVALID URL", "SCAN FAILED"]
+        },
+        "threatType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "digitalArrest": {
+          "type": "boolean"
+        },
+        "indicators": {
+          "type": "array"
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "recommendations": {
+          "type": "array"
+        },
+        "vtRisk": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "vtMalicious": {
+          "type": "integer"
+        },
+        "vtTotal": {
+          "type": "integer"
+        },
+        "fileHash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "dateLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "type",
+        "inputSummary",
+        "score",
+        "level",
+        "threatType",
+        "digitalArrest",
+        "indicators",
+        "explanation",
+        "recommendations",
+        "dateLabel",
+        "createdAt"
+      ]
+    },
+    "ScanTelemetry": {
+      "title": "ScanTelemetry",
+      "description": "Anonymized scan outcome metrics for platform-wide admin analytics without private message content.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Message scan", "AI Message Scan", "URL scan", "APK scan"]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["LOW RISK", "SUSPICIOUS", "HIGH RISK", "INVALID URL", "SCAN FAILED"]
+        },
+        "threatType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "digitalArrest": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "type",
+        "score",
+        "level",
+        "threatType",
+        "digitalArrest",
+        "createdAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Explicit administrator privilege mapping keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document containing email PII and scan counters."
+    },
+    "/users/{userId}/scans/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanRecord" },
+      "description": "Private user scan history records restricted strictly to the owning user."
+    },
+    "/scanTelemetry/{telemetryId}": {
+      "schema": { "$ref": "#/entities/ScanTelemetry" },
+      "description": "Anonymized scan metrics readable only by administrators."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Explicit administrator grant documents."
+    }
+  }
+}

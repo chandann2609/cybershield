@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'chandann6340@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidScanType(val) {
+      return val in ['Message scan', 'AI Message Scan', 'URL scan', 'APK scan'];
+    }
+
+    function isValidRiskLevel(val) {
+      return val in ['LOW RISK', 'SUSPICIOUS', 'HIGH RISK', 'INVALID URL', 'SCAN FAILED'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'status',
+          'scanCount',
+          'highRiskCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'status',
+          'scanCount',
+          'highRiskCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.role in ['user', 'admin']
+        && data.status in ['active', 'suspended']
+        && data.scanCount is int
+        && data.scanCount >= 0
+        && data.highRiskCount is int
+        && data.highRiskCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStringList(items, maxItems) {
+      return items is list
+        && items.size() <= maxItems
+        && (items.size() == 0 || (items[0] is string && items[0].size() <= 500));
+    }
+
+    function isValidScanRecord(data, userId, scanId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'type',
+          'inputSummary',
+          'score',
+          'level',
+          'threatType',
+          'digitalArrest',
+          'indicators',
+          'explanation',
+          'recommendations',
+          'dateLabel',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'type',
+          'inputSummary',
+          'score',
+          'level',
+          'threatType',
+          'digitalArrest',
+          'indicators',
+          'explanation',
+          'recommendations',
+          'vtRisk',
+          'vtMalicious',
+          'vtTotal',
+          'fileHash',
+          'dateLabel',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == scanId
+        && isValidId(data.id)
+        && data.userId is string
+        && data.userId == userId
+        && isValidId(data.userId)
+        && isValidScanType(data.type)
+        && data.inputSummary is string
+        && data.inputSummary.size() >= 1
+        && data.inputSummary.size() <= 240
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100
+        && isValidRiskLevel(data.level)
+        && data.threatType is string
+        && data.threatType.size() >= 1
+        && data.threatType.size() <= 80
+        && data.digitalArrest is bool
+        && isValidStringList(data.indicators, 20)
+        && data.explanation is string
+        && data.explanation.size() <= 3000
+        && isValidStringList(data.recommendations, 15)
+        && (!data.keys().hasAny(['vtRisk']) || (data.vtRisk is string && data.vtRisk.size() <= 40))
+        && (!data.keys().hasAny(['vtMalicious']) || (data.vtMalicious is int && data.vtMalicious >= 0))
+        && (!data.keys().hasAny(['vtTotal']) || (data.vtTotal is int && data.vtTotal >= 0))
+        && (!data.keys().hasAny(['fileHash']) || (data.fileHash is string && data.fileHash.size() <= 64))
+        && data.dateLabel is string
+        && data.dateLabel.size() >= 1
+        && data.dateLabel.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidScanTelemetry(data, telemetryId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'type',
+          'score',
+          'level',
+          'threatType',
+          'digitalArrest',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'type',
+          'score',
+          'level',
+          'threatType',
+          'digitalArrest',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == telemetryId
+        && isValidId(data.id)
+        && data.userId is string
+        && isValidId(data.userId)
+        && isValidScanType(data.type)
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 100
+        && isValidRiskLevel(data.level)
+        && data.threatType is string
+        && data.threatType.size() >= 1
+        && data.threatType.size() <= 80
+        && data.digitalArrest is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRole(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid is string
+        && data.uid == adminUid
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.grantedBy is string
+        && data.grantedBy.size() >= 1
+        && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'user'
+        && incoming().status == 'active'
+        && incoming().scanCount == 0
+        && incoming().highRiskCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])
+          )
+          || (
+            isOwner(userId)
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'scanCount', 'highRiskCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Private user scan records: strictly restricted to the owning user only.
+      // Admins cannot access private user scan messages or URLs.
+      match /scans/{scanId} {
+        allow get: if isValidId(userId) && isValidId(scanId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(scanId)
+          && isOwner(userId)
+          && isValidScanRecord(incoming(), userId, scanId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(scanId) && isOwner(userId);
+      }
+    }
+
+    // Anonymized scan telemetry for platform-wide admin analytics (no message/URL content).
+    match /scanTelemetry/{telemetryId} {
+      allow get: if isValidId(telemetryId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(telemetryId)
+        && isSignedIn()
+        && isValidScanTelemetry(incoming(), telemetryId)
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+
+      allow update: if false;
+      allow delete: if isValidId(telemetryId) && isAdmin();
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && isSignedIn() && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminRole(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+  }
+}
